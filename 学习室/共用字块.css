@@ -1,0 +1,112 @@
+.family-banner .page-heading { margin: 0; }
+
+.family-workbench {
+  --family-tile-width: clamp(14px, 5vw, 25px);
+  --family-tile-gap: 3px;
+  padding: clamp(14px, 3vw, 28px);
+  color: #f9ead9;
+  border: 1px solid #52646a;
+  border-radius: 19px;
+  background: radial-gradient(ellipse at top left, #3c5357, #252f3b 76%);
+  box-shadow: 0 12px 28px #222e3830;
+}
+
+.family-prompt {
+  max-width: 56ch;
+  margin: 0 0 13px;
+  font-size: clamp(.95rem, 2.3vw, 1.09rem);
+  line-height: 1.65;
+}
+
+.family-columns, .family-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px;
+}
+.family-columns {
+  padding: 0 10px 6px;
+  color: #ead1a5;
+  font-size: .85rem;
+  font-weight: 650;
+}
+.family-columns > :last-child, .family-card dd { padding-left: 13px; }
+.family-cards { display: grid; gap: 5px; margin: 0; }
+.family-card {
+  position: relative;
+  padding: 7px 10px;
+  border: 1px solid #ffffff28;
+  border-radius: 8px;
+  background: #15232e64;
+}
+.family-card::after {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-start: 50%;
+  content: "→";
+  transform: translate(-50%, -50%);
+  color: #d0b183;
+  font-weight: 700;
+}
+.family-card dt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.family-card dd { margin: 0; }
+.family-card[data-family-gap] { border-color: #eab679; }
+.family-card[data-family-word="hear"] { background: #3a464fcc; border-style: dashed; }
+.family-tiles { display: inline-flex; align-items: center; gap: var(--family-tile-gap); font: 700 clamp(.95rem, 3vw, 1.4rem)/1 Georgia, serif; }
+.family-workbench[data-family-align="5"] { --family-alignment: calc(5 * var(--family-tile-width) + 4 * var(--family-tile-gap)); }
+.family-workbench[data-family-align="6"] { --family-alignment: calc(6 * var(--family-tile-width) + 5 * var(--family-tile-gap)); }
+.family-workbench[data-family-align] .family-result { width: min(100%, var(--family-alignment)); justify-content: flex-end; }
+.family-tile {
+  display: grid;
+  place-items: center;
+  width: var(--family-tile-width);
+  flex-shrink: 0;
+  min-height: 27px;
+  border: 1px solid #b89f7b;
+  border-radius: 4px;
+  background: #f4e6cd;
+  color: #302d2b;
+  box-shadow: 0 2px #8d7556;
+}
+.family-old { background: #e3bf91; color: #533616; }
+.family-new { background: #abe0cc; border-color: #75b19f; color: #194236; box-shadow: 0 2px #618a75; }
+.family-added { background: #ffd08a; border-color: #e0a359; color: #512a07; }
+.family-kept { background: #ddd8f0; border-color: #b4acd7; color: #43395c; }
+.family-gap { background: #36414b; border: 1px dashed #eeae68; box-shadow: none; }
+.family-unset, .family-copy-length { color: #e6cba4; font-size: .84rem; }
+
+.family-workbench .family-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+.family-workbench :is(.family-choice, .primary) {
+  padding: 7px 13px;
+  min-height: 44px;
+  border: 1px solid #e9c795;
+  border-radius: 7px;
+  background: #f0cf9c;
+  box-shadow: 0 3px #826747;
+  color: #2d2b29;
+  font-weight: 700;
+  cursor: pointer;
+}
+.family-workbench .family-choice:hover, .family-workbench .primary:hover { background: #ffe3b4; }
+.family-workbench button:focus-visible { outline: 2px solid #fbecd6; outline-offset: 2px; }
+.family-feedback { margin: 8px 0 0; color: #ffd4a8; font-size: .9rem; }
+.family-feedback:empty { display: none; }
+.family-workbench .actions { margin-top: 13px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .family-card[data-family-moved] .family-new { animation: family-place-tile .37s ease-out both; }
+  .family-card[data-family-moved] .family-added { animation-delay: .18s; }
+  @keyframes family-place-tile {
+    0% { opacity: 0; transform: translateY(-.56rem) scale(.88); }
+    65% { opacity: 1; transform: translateY(.12rem); }
+    100% { transform: translateY(0); }
+  }
+}
+
+@media (max-width: 480px) {
+  .family-workbench { --family-tile-gap: 2px; }
+  .family-columns, .family-card { gap: 5px; }
+  .family-columns, .family-card { padding-inline: 6px; }
+  .family-columns > :last-child, .family-card dd { padding-left: 10px; }
+  .family-card dt { align-items: flex-start; }
+}

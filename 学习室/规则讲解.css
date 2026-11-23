@@ -1,0 +1,56 @@
+.rule-guide {
+  padding: clamp(12px, 2.2vw, 21px);
+  border: 1px solid #cfbd9f;
+  border-radius: 12px;
+  background: #f5ead6;
+  color: #26363b;
+  text-align: left;
+}
+.press-table > .rule-guide, .family-workbench > .rule-guide, .rule-reference > .rule-guide {
+  margin-top: 16px;
+}
+.rule-guide > h2 { margin: 0 0 8px; color: #234e46; font-size: 1.13rem; }
+.rule-reminder { margin: 0 0 12px; line-height: 1.5; }
+.rule-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.rule-steps:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.rule-step {
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #e0d2b9;
+  border-left: 4px solid #93aa91;
+  border-radius: 7px;
+  background: #fffbf1;
+}
+.rule-step h2, .rule-step h3 { margin: 0 0 3px; color: #204a43; font-size: 1rem; }
+.rule-step p, .rule-contrast p { margin: 0; font-size: .91rem; line-height: 1.5; }
+.rule-examples { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 7px; }
+.rule-walkthrough { display: inline-flex; max-width: 100%; flex-wrap: wrap; align-items: flex-start; gap: 5px; }
+.rule-example-part { display: grid; }
+.rule-example-part small { color: #57554a; font-size: .71rem; }
+.rule-word { white-space: nowrap; font: 750 clamp(.98rem, 2.6vw, 1.25rem)/1.35 var(--serif); }
+.rule-word mark { padding: 0 .12em; border-radius: 3px; }
+.rule-old { color: #6c351d; background: #fae2c4; text-decoration: underline; text-underline-offset: 2px; }
+.rule-new { color: #245144; background: #dceadd; text-decoration: underline; text-underline-offset: 2px; }
+.rule-empty {
+  display: inline-block;
+  width: .55em;
+  height: .63em;
+  margin-inline: .1em;
+  border: 1px dashed #a08b6c;
+  border-radius: 2px;
+}
+.rule-arrow { color: #775538; font-size: .93rem; line-height: 1.75; }
+.rule-siblings { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 7px; margin-top: 8px; }
+.rule-siblings > span:first-child { font-size: .78rem; color: #545951; }
+.rule-siblings .pair { padding: 2px 6px; background: #f2ead9; font-size: .9rem; }
+.rule-contrast { margin-top: 10px; padding: 8px 11px; border-left: 3px solid #b48a5e; background: #fbf5e8; }
+
+@media (max-width: 620px) {
+  .rule-steps { grid-template-columns: minmax(0, 1fr); }
+  .rule-guide { padding: 10px; }
+  .rule-step { padding: 9px; }
+}
+
+@media (max-width: 420px) {
+  .rule-examples:has(> :nth-child(2)) { flex-direction: column; }
+}

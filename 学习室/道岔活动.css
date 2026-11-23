@@ -1,0 +1,114 @@
+.junction-banner .page-heading { margin: 0; }
+
+.junction-board {
+  --brass: #e2ba81;
+  --chalk: #ffeed0;
+  padding: clamp(14px, 3vw, 29px);
+  color: var(--chalk);
+  border: 1px solid #40545c;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at top left, #344e54 2%, #192934 68%);
+  box-shadow: 0 12px 28px #1b2d3328;
+}
+
+.junction-instruction {
+  margin: 0 0 13px;
+  color: #fff2db;
+  font-size: clamp(.95rem, 2.3vw, 1.09rem);
+}
+
+.junction-rack { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 13px; }
+.junction-source { min-width: 0; }
+.junction-source > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.junction-source h2, .junction-lines-label {
+  margin: 0 0 5px; color: #efd2a6; font-size: .85rem; line-height: 1.4;
+}
+.junction-source h2 span, .junction-platform h2 span { font-family: Georgia, serif; }
+
+.junction-card, .junction-traveler {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 43px;
+  min-block-size: 38px;
+  padding: 4px 9px;
+  border: 1px solid #af8358;
+  border-radius: 7px;
+  background: #fbead0;
+  box-shadow: 0 3px #8b633f;
+  color: #2f352f;
+  font: 700 clamp(1.12rem, 3.5vw, 1.53rem)/1.07 Georgia, serif;
+}
+.junction-card b { color: #803c27; }
+.junction-card small { margin-top: 4px; color: #494640; font: 600 .72rem/1.17 system-ui, sans-serif; }
+.junction-card small span { font: 700 .92rem/1 Georgia, serif; }
+.junction-pick { min-height: 48px; cursor: pointer; }
+.junction-pick:hover, .junction-pick[aria-pressed="true"] { background: #ffdc9c; }
+.junction-pick[aria-pressed="true"] { outline: 2px solid #ffc777; outline-offset: 2px; box-shadow: none; }
+.junction-board button:focus-visible { outline: 2px solid #fff2db; outline-offset: 3px; }
+
+.junction-lines { display: grid; gap: 6px; }
+.junction-lines-label { margin-bottom: 0; }
+.junction-lane {
+  --route-color: #a1d5c7;
+  display: grid;
+  grid-template-columns: clamp(25px, 15%, 100px) minmax(0, 1fr);
+  align-items: center;
+  min-height: 52px;
+}
+.junction-lane[data-gate="ook"] { --route-color: #f4bf87; }
+.junction-lane[data-gate="made"] { --route-color: #d9c4f6; }
+.junction-track {
+  height: 15px;
+  border-block: 2px solid color-mix(in srgb, var(--route-color) 82%, #182d34);
+  background: repeating-linear-gradient(90deg, transparent 0 7px, #ffffff26 7px 10px);
+}
+.junction-platform {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  min-height: 52px;
+  padding: 7px 9px;
+  border: 1px solid #ffffff33;
+  border-left: 3px solid var(--route-color);
+  border-radius: 5px 9px 9px 5px;
+  background: #121f2773;
+}
+.junction-platform h2 { min-width: 47px; margin: 0; color: var(--route-color); font-size: .89rem; }
+.junction-platform h2 span { font-size: 1.22rem; }
+.junction-arrivals { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 0; margin: 0; list-style: none; }
+.junction-arrivals li {
+  display: flex; align-items: center; gap: 4px;
+  padding: 4px 6px; border: 1px solid #ffffff20; border-radius: 5px;
+  background: #ffffff0e; color: #ebe6dd; font: 600 .92rem/1.21 Georgia, serif;
+}
+.junction-arrivals strong { color: white; font-size: 1.03rem; }
+.junction-arrivals b { color: var(--route-color); }
+.junction-send {
+  min-height: 34px; margin-left: auto; padding: 3px 10px;
+  border: 1px solid var(--route-color); border-radius: 6px;
+  background: #2e454d; color: #fff2dc; font-weight: 700; cursor: pointer;
+}
+.junction-send:hover:not(:disabled) { background: #485e63; }
+.junction-send:disabled { opacity: .55; cursor: default; }
+.junction-feedback { margin: 6px 0 0; min-height: 1.4em; color: #ffe9c5; font-size: .92rem; }
+.junction-feedback:empty { display: none; }
+.junction-feedback[data-error] { color: #ffd0ad; }
+.junction-board .actions { margin-top: 13px; }
+.junction-board .primary { color: #221f19; background: #f2cf99; border-color: #f2cf99; box-shadow: 0 4px #8b6847; }
+.junction-board .primary:hover { background: #ffe0ae; }
+.junction-traveler { position: fixed; z-index: 12; pointer-events: none; }
+
+@media (max-width: 480px) {
+  .junction-platform { gap: 6px; }
+  .junction-platform h2 { min-width: 39px; }
+  .junction-send { min-height: 41px; padding-inline: 7px; }
+  .junction-arrivals:has(li:nth-child(3)) {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .junction-arrivals:has(li:nth-child(3)) li { flex-wrap: wrap; gap: 2px 3px; font-size: .85rem; }
+}
