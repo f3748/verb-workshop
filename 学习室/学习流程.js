@@ -37,6 +37,7 @@
   let activeAudio = null;
   let reviewRun = null;
   let recentCompletion = null;
+  let catalogOrigin = null;
 
   function readState() {
     try {
@@ -147,14 +148,23 @@
     const lesson = recommended();
     const started = lesson && state.sessions[lesson.id];
     const finished = completedCount();
-    const pending = reviewQueue().length;
-    const nextLesson = lesson ? primaryLink(started ? "继续学习" : finished ? "学下一节" : "开始学习", `lesson/${lesson.id}`)
+    const batch = reviewBatch();
+    const activity = started ? "接着上次" : finished ? "下一节" : "第一节";
+    const title = batch.length ? `再拼 ${batch.length} 个词` : lesson ? lesson.title : "课程已学完";
+    const headline = !batch.length && lesson?.id === "report"
+      ? escape(title).replace("桌子底下", "桌子底下<br>") : escape(title);
+    const task = batch.length ? english(batch.map(word => word.base).join(" · ")) :
+      lesson ? {sound: "听录音，帮小记者改对过去式。", history: "翻开旧词卡，找出过去式的来历。", rules: "对照词卡，找规律，拼出过去式。"}[lesson.kind] :
+        "所有课程都可以回看。";
+    const nextLesson = lesson ? primaryLink(started ? "继续学习" : "开始学习", `lesson/${lesson.id}`)
       : primaryLink("回看课程", "library");
-    const call = pending ? primaryLink("先复习几个词", "review") : nextLesson;
+    const call = batch.length ? primaryLink("去复习", "review") : nextLesson;
     return `<section class="hero" aria-labelledby="home-heading">
-      <div class="hero-copy"><h1 tabindex="-1" id="home-heading">${lesson ? "动词怎么变？" : "课程已学完"}</h1>
-        <p>${lesson ? "找线索，拼出动词的过去式。" : "可以回看课程和待复习的词。"}</p>
-        <div class="hero-actions">${call}${pending && lesson ? ` <a class="hero-browse" href="#lesson/${lesson.id}">${started ? "继续上一节" : "去学新课"}</a>` : ""}</div>
+      <div class="hero-copy">
+        <div class="hero-index">${batch.length ? "今日复习" : !lesson ? "动词过去式" : `${kinds[lesson.kind].name} · ${activity}`}</div>
+        <h1 tabindex="-1" id="home-heading">${headline}</h1>
+        <p>${task}</p>
+        <div class="hero-actions">${call}${batch.length && lesson ? ` <a class="hero-browse" href="#lesson/${lesson.id}">${started ? "继续上节课" : "去学新课"}</a>` : ""}</div>
         ${courseProgress()}
       </div><div class="hero-art" aria-hidden="true"><img src="${assets.home}" alt=""><span class="lamp-glow"></span></div></section>
       <section class="home-rooms" aria-labelledby="home-rooms"><h2 id="home-rooms">选课</h2>${rooms()}</section>`;
@@ -165,31 +175,51 @@
   }
 
   function rooms(selected) {
-    return `<nav class="routes ${selected ? "room-tabs" : "room-doors"}" aria-label="课程分类">${Object.entries(kinds).map(([key, kind]) =>
-      `<a class="route-card ${key}" href="#library/${key}"${selected === key ? ' aria-current="page"' : ""}>
+    return `<nav class="routes ${selected ? "room-tabs" : "room-doors"}" aria-label="课程分类">${Object.entries(kinds).map(([key, kind]) => {
+      const group = lessons.filter(lesson => lesson.kind === key);
+      const done = completedCount(group);
+      const count = done === group.length ? "✓ 已学完" : done ? `已学 ${done} / ${group.length} 节` : `${group.length} 节`;
+      return `<a class="route-card ${key}" href="#library/${key}"${selected === key ? ' aria-current="page"' : ""}>
         <img src="${scene(key)}" alt=""><span class="room-label"><strong>${kind.name}</strong>${selected ? "" : `<small>${kind.action}</small>`}</span>
-        ${selected ? "" : '<i aria-hidden="true">→</i>'}</a>`).join("")}</nav>`;
+        <span class="room-count">${count}</span>${selected ? "" : '<i aria-hidden="true">→</i>'}</a>`;
+    }).join("")}</nav>`;
   }
+
+  // The letters on the type blocks are clues from each activity, never an answer key.
+  const prints = {
+    "vowel-o": ["i", "blue"], ake: ["-ake", "red"], "ee-short": ["ee", "green"],
+    same: ["=", "blue"], "vowel-a": ["a", "green"], ew: ["-ow", "red"],
+    "vowel-u": ["u", "blue"], "ending-t": ["-t", "red"], "gh-tails": ["…t", "green"],
+    ould: ["can", "blue"], prefix: ["for-", "green"], "held-told": ["old", "red"],
+    "ear-ore": ["-ear", "red"], "ind-ound": ["-ind", "blue"], "short-o": ["oo", "green"],
+    do: ["do", "brown"], have: ["have", "brown"], lie: ["lie", "brown"], see: ["see", "brown"]
+  };
 
   function lessonCard(lesson) {
     const words = getWords(lesson);
     const status = state.sessions[lesson.id] ? "继续" : state.completed[lesson.id] ? "回看" : "";
-    const illustrated = lesson.kind !== "rules";
-    return `<a class="lesson-card ${lesson.kind}${illustrated ? " has-cover" : ""}" href="#lesson/${lesson.id}">
-      ${illustrated ? `<span class="lesson-card-face"><img src="${scene(lesson.kind, lesson.cover)}" alt=""></span>` : ""}
-      <div class="lesson-card-copy"><h2>${escape(lesson.title)}</h2>
-        <p class="word-sample">${english(words.slice(0, 4).map(word => word.base).join(" · "))}${words.length > 4 ? " 等" : ""}</p></div>
-      <span class="card-action">${status} <span aria-hidden="true">→</span></span></a>`;
+    const [letters, color] = prints[lesson.id] || [words[0].base, "blue"];
+    const art = lesson.kind === "rules"
+      ? `<span class="lesson-card-face type-cover" data-ink="${color}" aria-hidden="true"><b lang="en">${escape(letters)}</b></span>`
+      : `<span class="lesson-card-face"><img src="${scene(lesson.kind, lesson.cover)}" alt=""></span>`;
+    const sample = words.slice(0, 3).map(word => word.base).join(" · ");
+    return `<a class="lesson-card has-cover ${lesson.kind}" href="#lesson/${lesson.id}"${status ? ` data-status="${status}"` : ""}>
+      ${art}<div class="lesson-card-copy"><h2>${escape(lesson.title)}</h2>
+        <p class="word-sample">${english(sample)}${words.length > 3 ? ` <small>等 ${words.length} 词</small>` : ""}</p></div>
+      <span class="card-action">${status === "回看" ? '<span aria-hidden="true">✓</span> 回看' : `${status} <span aria-hidden="true">→</span>`}</span></a>`;
   }
 
   function catalog(kind, topic) {
     const filtered = lessons.filter(lesson => lesson.kind === kind && (kind !== "rules" || !topic || lesson.topics.includes(topic)));
-    const filter = kind === "rules" ? `<label class="rule-filter">拼法
+    const filter = kind === "rules" ? `<nav class="rule-topics" aria-label="按拼法选课">
+      ${Object.entries({ "": "全部", ...topics }).map(([key, name]) =>
+        `<a href="#library/rules${key ? `/${key}` : ""}"${key === topic ? ' aria-current="page"' : ""}>${name}</a>`).join("")}
+      </nav><label class="rule-filter">拼法
       <select id="rule-filter"><option value="">全部</option>${Object.entries(topics).map(([key, name]) =>
         `<option value="${key}"${key === topic ? " selected" : ""}>${name}</option>`).join("")}</select></label>` : "";
     return `<div class="catalog-heading">${heading("选课")}${courseProgress()}</div>` + rooms(kind) +
       `<section class="catalog-pick" aria-label="${kinds[kind].name}课程">
-      <div class="catalog-controls">${filter}<p class="catalog-count">${kind === "rules" && topic ? "本组" : kinds[kind].name} · 已学 ${completedCount(filtered)} / ${filtered.length} 节</p></div>
+      <div class="catalog-controls">${filter}${kind === "rules" && topic ? `<p class="catalog-count">本组已学 ${completedCount(filtered)} / ${filtered.length} 节</p>` : ""}</div>
       <div class="lesson-list">${filtered.map(lessonCard).join("")}</div></section>`;
   }
 
@@ -578,12 +608,13 @@
     if (!pending) return recap(lesson);
     const solved = words.filter(word => session.spelling[word.base]?.done).length;
     return `<section class="spelling-scene">
-      ${heading(pending.past.length > 1 ? "写出两个过去式" : "写出过去式")}
-      ${solved === 0 ? `<div class="spelling-checkpoint">
-        <span aria-hidden="true">✓</span><p><strong>${spellingCheckpoints[lesson.kind]}</strong>现在凭记忆拼出这节的 ${words.length} 组词。</p>
-      </div>` : ""}
+      <div class="closed-desk">
+        <img src="${scene(lesson.kind, lesson.cover)}" alt="">
+        <div class="spelling-checkpoint"><span aria-hidden="true">✓</span>${spellingCheckpoints[lesson.kind]}</div>
+        ${heading(pending.past.length > 1 ? "写出两个过去式" : "写出过去式", `凭记忆拼出本节的 ${words.length} 组词。`)}
+      </div>
       ${spellForm(pending, solved + 1, words.length, session.spelling[pending.base]?.wrong)}
-      <div class="closed-desk" aria-hidden="true"><img src="${scene(lesson.kind, lesson.cover)}" alt=""></div></section>`;
+    </section>`;
   }
 
   function recapGroups(lesson) {
@@ -683,8 +714,9 @@
     const screens = { intro: rules ? ruleIntro : soundStories.intro, activity: rules ? ruleActivity : currentActivity, explain: explainRules, spell: spelling, recap };
     const progressStage = ((compact || oneBoard) && stage === "intro") || (compact && stage === "explain") ? "activity" : stage;
     const index = Object.keys(phases).indexOf(progressStage);
+    const back = catalogOrigin?.id === lesson.id ? catalogOrigin.hash : `#library/${lesson.kind}`;
     return `<article class="lesson-wrap ${lesson.kind} stage-${stage}">
-      <div class="lesson-toolbar"><a class="underlink" href="#library/${lesson.kind}">← 选课</a>
+      <div class="lesson-toolbar"><a class="underlink" href="${escape(back)}">← 选课</a>
         <span class="lesson-progress">
           <span class="label">${phases[progressStage]} · ${index + 1}/${Object.keys(phases).length}</span>
           <span class="progress-marks" aria-label="第 ${index + 1} / ${Object.keys(phases).length} 步" role="img">${Object.keys(phases).map((_, step) => `<span${step <= index ? " data-reached" : ""}${step === index ? " data-current" : ""}></span>`).join("")}</span>
@@ -727,14 +759,14 @@
     const nextLink = next ? `<a class="underlink" href="#lesson/${next.id}">学下一节</a>` : "";
     const action = milestone || !next ? primaryLink("回首页", "home") : primaryLink("学下一节", `lesson/${next.id}`);
     return `<section class="recap-end" aria-label="学习结果">
-      <p>${flight ? "飞行中独立拼对" : "本节独立拼对"} <b class="finish-count">${flight ? flight.cleared : record.first} / ${flight ? flight.bases.length : words.length}</b> 组
+      <p>${flight ? "飞行中独立拼对" : justFinished ? "本节独立拼对" : "上次独立拼对"} <b class="finish-count">${flight ? flight.cleared : record.first} / ${flight ? flight.bases.length : words.length}</b> 组
         ${needsPractice.length ? ` · ${needsPractice.length} 组待复习` : ""}</p>
       ${flight?.reclaimed.length ? `<p>你用 ${english(flight.reclaimed.join("、"))} 夺回了护盾！再独立拼一次吧。</p>` : ""}
-      ${needsPractice.length ? reviewList(needsPractice) : ""}
+      ${needsPractice.length ? `<div class="recap-retry">${reviewList(needsPractice)}
+        ${button(needsPractice.length === 1 ? "再拼这个词" : `再拼这 ${needsPractice.length} 个词`, "review-lesson", "secondary")}</div>` : ""}
       <div class="practice-options"><div class="actions">
         ${action}${milestone ? nextLink : next ? '<a class="underlink" href="#home">回首页</a>' : ""}
-        ${!justFinished ? button("重学本节", "restart", "underlink") : ""}
-        ${needsPractice.length ? button(flight ? "再拼一次" : "复习这节", "review-lesson", "underlink") : ""}</div>
+        ${!justFinished ? button("重学本节", "restart", "underlink") : ""}</div>
         ${flightLink(words, "lesson/" + lesson.id)}</div>
       ${mixed.length ? `<div class="mixed-practice">
         ${button("新旧词混练", "review-mixed", "secondary")}
@@ -795,8 +827,8 @@
     return { lesson, bases: words.map(word => word.base), index: 0, cleared: 0, recovered: 0, missed: [], attempt: null };
   }
 
-  function reviewList(words) {
-    return `<ul class="review-words" aria-label="待复习的词">${words.map(word => `<li>
+  function reviewList(words, upcoming = false) {
+    return `<ul class="${upcoming ? "upcoming-words" : "review-words"}" aria-label="${upcoming ? "其余待复习的词" : "待复习的词"}">${words.map(word => `<li>
       <strong lang="en">${escape(word.base)}</strong><span>${escape(word.gloss)}</span></li>`).join("")}</ul>`;
   }
 
@@ -804,7 +836,8 @@
     const word = wordIndex.get(run.bases[run.index])?.word;
     if (word) {
       const instruction = word.past.length > 1 ? "写出两个过去式" : "写出过去式";
-      return heading(instruction) + spellForm(word, run.index + 1, run.bases.length, run.attempt?.wrong);
+      return `<section class="study-review is-spelling">${heading(instruction)}
+        ${spellForm(word, run.index + 1, run.bases.length, run.attempt?.wrong)}</section>`;
     }
     const remaining = run.missed.map(base => wordIndex.get(base).word);
     const extra = run.lesson ? 0 : reviewQueue().filter(word => !run.bases.includes(word.base)).length;
@@ -827,10 +860,13 @@
     if (reviewRun) return reviewRound(reviewRun);
     const queue = reviewQueue();
     const batch = reviewBatch(queue);
-    const description = batch.length ? `这次复习 ${batch.length} 组${queue.length > batch.length ? ` · 共 ${queue.length} 组待复习` : ""}` : "今天没有到期的词。";
-    return heading("复习", description) +
-      (batch.length ? `<section class="paper review-ledger">${reviewList(batch)}
-        <div class="practice-options">${button("开始复习", "start-review")}${flightLink(batch, "review")}</div></section>` : primaryLink("回首页", "home"));
+    const description = batch.length ? `这次复习 ${batch.length} 个词` : "今天没有到期的词。";
+    const later = queue.filter(word => !batch.includes(word));
+    return `<section class="study-review">${heading("复习", description)}
+      <div class="paper review-ledger">${batch.length ? `${reviewList(batch)}
+        <div class="practice-options">${button("直接拼写", "start-review")}${flightLink(batch, "review")}</div>
+        ${later.length ? `<details class="upcoming"><summary>其余 ${later.length} 个待复习的词</summary>${reviewList(later, true)}</details>` : ""}` :
+        primaryLink("回首页", "home")}</div></section>`;
   }
 
   function render(options = {}) {
@@ -862,7 +898,6 @@
       } else stopAudio();
     }
     for (const link of document.querySelectorAll("[data-nav]")) {
-      if (link.dataset.nav === "library") link.hidden = route.page === "library";
       if (link.dataset.nav === route.page) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
@@ -936,6 +971,7 @@
       session.stage = "spell";
       stopAudio();
       render({ top: true, focusHeading: true });
+      main.querySelector(".spell-form input")?.focus({ preventScroll: true });
       return;
     }
     if (lesson.kind === "sound") {
@@ -1134,6 +1170,15 @@
     location.hash = `library/rules${topic ? `/${topic}` : ""}`;
   });
 
+  main.addEventListener("input", event => {
+    if (!event.target.matches(".spell-form input")) return;
+    event.target.removeAttribute("aria-invalid");
+    // Keep the helpful spelling clue visible while the student tries again.
+    if (!event.target.form.querySelector('[aria-invalid="true"]')) {
+      event.target.form.querySelector(".spell-feedback").removeAttribute("data-error");
+    }
+  });
+
   main.addEventListener("submit", event => {
     if (!event.target.matches(".spell-form")) return;
     event.preventDefault();
@@ -1150,8 +1195,16 @@
       fields[answers.indexOf("")].focus();
       return;
     }
-    const target = [...item.word.past].sort();
-    if ([...answers].sort().every((answer, index) => answer === target[index])) {
+    // Accept either order for two forms, but count each correct spelling only once.
+    const remaining = [...item.word.past];
+    const retry = fields.filter((field, index) => {
+      const match = remaining.indexOf(answers[index]);
+      if (match < 0) return true;
+      remaining.splice(match, 1);
+      field.removeAttribute("aria-invalid");
+      return false;
+    });
+    if (!retry.length) {
       resolveSpelling(item, false);
       return;
     }
@@ -1162,9 +1215,9 @@
     message.textContent = item.word.hint || ruleGuide.hint(lessonId, item.word.base) || "再想想刚才的改法。";
     event.target.querySelector('[data-action="reveal-spelling"]').hidden = false;
     message.setAttribute("data-error", "");
-    for (const field of fields) field.setAttribute("aria-invalid", "true");
-    fields[0].focus();
-    fields[0].select();
+    for (const field of retry) field.setAttribute("aria-invalid", "true");
+    retry[0].focus();
+    retry[0].select();
   });
 
   document.querySelector(".skip").addEventListener("click", event => {
@@ -1211,10 +1264,27 @@
     if (event.persisted) syncProgress();
     refreshDueWords();
   });
-  window.addEventListener("hashchange", () => {
+  window.addEventListener("hashchange", event => {
+    const route = readRoute();
+    const previousHash = new URL(event.oldURL).hash;
+    const returning = route.page === "library" && catalogOrigin && catalogOrigin.hash === location.hash &&
+      previousHash === `#lesson/${catalogOrigin.id}`;
+    const previousCard = route.page === "lesson" && main.querySelector(`.lesson-card[href="#lesson/${route.arg}"]`);
+    if (previousCard) {
+      catalogOrigin = { id: route.arg, hash: previousHash, top: previousCard.getBoundingClientRect().top };
+    } else if (!returning) catalogOrigin = null;
     stopAudio();
     if (readRoute().page !== "review") reviewRun = null;
-    render({ top: true, focusHeading: true });
+    render({ top: true, focusHeading: !returning });
+    if (returning) {
+      const card = main.querySelector(`.lesson-card[href="#lesson/${catalogOrigin.id}"]`);
+      if (card) {
+        const desiredTop = Math.max(12, Math.min(catalogOrigin.top, innerHeight - card.offsetHeight - 12));
+        window.scrollBy(0, card.getBoundingClientRect().top - desiredTop);
+        card.focus({ preventScroll: true });
+      }
+      catalogOrigin = null;
+    }
   });
 
   const soundStories = window.PHOENIX_STORIES.create({main, escape, english, button, heading, scene, audioPath, pair, getRound, stopAudio, render, assets});
