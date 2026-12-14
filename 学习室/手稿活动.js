@@ -103,7 +103,7 @@ window.PHOENIX_STORIES = {
             <section class="reporter-comparison-set">
               <h2>把 <span lang="en">-ay</span> 换成 <span lang="en">-ight</span></h2>
               <article class="reporter-form">${pair(ight.words[0])}
-                <p><span lang="en">might</span> 和 <span lang="en">mite</span> 同音，意思是「可能」。</p>
+                <p><span lang="en">might</span> 表示「可能」，和 <span lang="en">mite</span>（小螨虫）同音。</p>
               </article>
               ${audioButton("听 may 和 might", "may-pair", "underlink")}
             </section>

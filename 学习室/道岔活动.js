@@ -39,12 +39,13 @@ window.PHOENIX_JUNCTION = {
       const view = turn(session);
       const words = new Map(getWords(lesson).map(word => [word.base, word]));
       const ready = view.arrived.length === Object.keys(routes).length;
+      const waiting = Object.keys(routes).filter(base => !view.arrived.includes(base));
       const candidates = view.open ? ["wake", "shake", "awake", "take", ...(ready ? ["make"] : [])] : ["wake", "shake"];
       const source = (bases, ending) => bases.map(base => rackCard(base, ending, words.get(base), view)).join("");
       const instruction = view.finished
         ? "原来不同的 -ake 和 -eak，可以在同一个 -oke 出口碰面。"
         : ready ? "又来了三张词卡。两种原词尾，最后会停在哪儿？"
-        : view.open ? "选 awake 或 take，再对照它的过去式，送它去同一个词尾的出口。"
+        : view.open ? `选 ${waiting.join(" 或 ")}，看它的过去式，送到词尾相同的出口。`
         : "wake 和 shake 都带着 -ake。翻到过去式，它们会走同一条路吗？";
       const status = view.feedback || (view.selected ? `给 ${view.selected} 选一个出口。` : "");
       return `<div class="activity-banner junction-banner"><img src="${scene(lesson.kind, lesson.cover)}" alt="">

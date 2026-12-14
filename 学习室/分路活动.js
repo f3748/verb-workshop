@@ -42,9 +42,9 @@ window.PHOENIX_SORT_BENCH = {
         samples: ["bend", "deal"],
         start: "bend 和 deal 的过去式都以 t 结尾。看看这块 t 是换来的，还是添上的。",
         reveal: "试印两张带 t 的样卡",
-        prompt: "把 t 放到 send 和 mean 上。点最末一个字母就换掉它，点空格就往后添。",
+        prompt: "把 send 和 mean 变成过去式。点最后一个字母就把它换成 t，点「+」就在末尾添 t。",
         stamp: "t",
-        follow: "leave 和 lose 也以 t 结尾。对照目标，点出每张卡末尾要换掉的整段。",
+        follow: "leave 和 lose 的过去式也以 t 结尾。对照目标，选出每张卡要换掉的词尾。",
         finish: "同样以 t 结尾，有的换一块，有的添一块，也有的要重排一截。",
         tasks: [
           { base: "send", answer: "3", slots: "last", group: 0, cue: "sent 和 send 一样长。看看 t 应该接到哪里。", done: "t 顶掉 d，词卡长度不变。" },
@@ -148,8 +148,11 @@ window.PHOENIX_SORT_BENCH = {
       const words = new Map(getWords(lesson).map(word => [word.base, word]));
       const available = visibleTasks(bench, view);
       const done = view.solved.length === bench.tasks.length;
+      const remaining = available.filter(task => !view.solved.includes(task.base));
       const prompt = done ? bench.finish : !view.open ? bench.start
-        : bench.follow && available.length === bench.tasks.length ? bench.follow : bench.prompt;
+        : bench.follow && available.length === bench.tasks.length ? bench.follow
+        : lesson.id === "vowel-a" && view.solved.length
+          ? `还剩 ${remaining.length} 张卡。对照目标，点出要换成 a 的字母。` : bench.prompt;
       return `<div class="activity-banner sort-bench-banner"><img src="${scene(lesson.kind, lesson.cover)}" alt="">${heading(lesson.title)}</div>
         <section class="sort-bench" aria-label="字母排版台">
           <p class="sort-bench-prompt">${prompt}</p>

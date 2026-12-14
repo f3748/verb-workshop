@@ -12,7 +12,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
-.press-stamp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.press-stamp-grid { grid-template-columns: minmax(0, 1fr) minmax(136px, 1fr) minmax(0, 1fr); }
 .press-proof {
   display: flex;
   flex-direction: column;
@@ -116,6 +116,6 @@ button.press-sliding:hover, button.press-fixed:hover { border-color: #5d4025; bo
   .press-short { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 420px) {
-  .press-stamp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .press-stamp-grid { grid-template-columns: minmax(0, 1fr) minmax(136px, 1fr); }
   .press-pockets { grid-template-columns: minmax(0, 1fr); }
 }

@@ -30,8 +30,10 @@
   const reviewIntervals = [1, 3, 7, 14];
   const normalize = text => text.trim().toLowerCase();
   const cleanState = () => ({ completed: {}, sessions: {}, pending: {}, last: null, reviewSchedule: {} });
+  const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
   let state = readState();
+  let displayedDay = localDay();
   let activeAudio = null;
   let reviewRun = null;
   let recentCompletion = null;
@@ -39,13 +41,29 @@
   function readState() {
     try {
       const data = JSON.parse(localStorage.getItem(storageKey));
-      if (data && data.completed && data.sessions && data.pending) {
+      if (isRecord(data)) {
+        // Recover individual stale entries without losing other completed lessons.
+        for (const key of ["completed", "sessions", "pending"]) {
+          if (!isRecord(data[key])) data[key] = {};
+        }
         for (const [id, session] of Object.entries(data.sessions)) {
           const lesson = byId.get(id);
-          if (!lesson || (session.revision || 1) !== (lesson.revision || 1)) delete data.sessions[id];
+          if (!lesson || !isRecord(session) || (session.revision || 1) !== (lesson.revision || 1) ||
+              !["intro", "activity", "explain", "spell", "recap"].includes(session.stage)) {
+            delete data.sessions[id];
+            continue;
+          }
+          if (!isRecord(session.spelling)) session.spelling = {};
+          if (!isRecord(session.rounds)) session.rounds = {};
+          if (!Number.isInteger(session.round) || !lesson.rounds[session.round]) session.round = 0;
         }
         if (data.last && !data.sessions[data.last]) data.last = null;
-        data.reviewSchedule ??= data.ruleSchedule ?? {};
+        if (!isRecord(data.reviewSchedule)) data.reviewSchedule = isRecord(data.ruleSchedule) ? data.ruleSchedule : {};
+        if (!Array.isArray(data.flightRuns)) delete data.flightRuns;
+        for (const [base, plan] of Object.entries(data.reviewSchedule)) {
+          if (!Number.isFinite(plan?.due)) delete data.reviewSchedule[base];
+          else if (!Number.isInteger(plan.level) || plan.level < 0 || plan.level >= reviewIntervals.length) plan.level = 0;
+        }
         delete data.ruleSchedule;
         delete data.ruleRound;
         for (const lesson of lessons) {
@@ -789,7 +807,8 @@
       return heading(instruction) + spellForm(word, run.index + 1, run.bases.length, run.attempt?.wrong);
     }
     const remaining = run.missed.map(base => wordIndex.get(base).word);
-    const result = `独立拼对 ${run.cleared} / ${run.bases.length} 组。`;
+    const extra = run.lesson ? 0 : reviewQueue().filter(word => !run.bases.includes(word.base)).length;
+    const result = `独立拼对 ${run.cleared} / ${run.bases.length} 组。` + (extra ? `另有 ${extra} 组待复习。` : "");
     const title = run.flight
       ? `<div class="flight-result">${heading("飞行复习结果", result)}
           <img src="./学习室/场景/拦截机.webp" alt=""></div>`
@@ -799,7 +818,8 @@
       (run.recovered ? `<p class="review-gain">${run.recovered} 组上次需要帮助，这次独立拼对了。</p>` : "") +
       (remaining.length ? `<section class="paper review-ledger"><h2>还要再练</h2>${reviewList(remaining)}
         <div class="actions">${button(remaining.length === 1 ? "再拼一次" : "再拼这些词", "review-again")}</div></section>` : "") +
-      (run.lesson ? primaryLink("回本节梳理", `lesson/${run.lesson}`) : remaining.length ? '<a class="underlink" href="#home">回首页</a>' : primaryLink("回首页", "home"));
+      `<div class="actions">${run.lesson ? primaryLink("回本节梳理", `lesson/${run.lesson}`) : remaining.length ? '<a class="underlink" href="#home">回首页</a>' : primaryLink("回首页", "home")}
+        ${extra ? button("查看待复习的词", "review-list", "underlink") : ""}</div>`;
   }
 
   function review() {
@@ -814,6 +834,7 @@
   }
 
   function render(options = {}) {
+    displayedDay = localDay();
     const route = readRoute();
     const previous = options.keepFocus ? document.activeElement : null;
     const key = previous?.dataset.action;
@@ -825,6 +846,11 @@
     else if (route.page === "review") html = review();
     else html = home();
     main.innerHTML = html;
+    // Resume a checked word as it was, including any help the student received.
+    if (route.page === "lesson" && main.querySelector(".spell-form")) {
+      const item = currentSpelling();
+      if (item?.attempt.correct || item?.attempt.assisted) showSpellingResult(item);
+    }
     document.querySelector(".site-header").hidden = route.page === "lesson";
     if (activeAudio) {
       const nextButton = [...main.querySelectorAll("[data-audio]")].find(el => el.dataset.audio === activeAudio.path);
@@ -933,16 +959,23 @@
     return { word, attempt: (session.spelling[word.base] ??= {}), lesson, session };
   }
 
-  function showSpellingResult(item, assisted) {
+  function resolveSpelling(item, assisted) {
+    item.attempt.assisted = assisted;
+    item.attempt.correct = !assisted;
+    showSpellingResult(item);
+    // The answer counts now, even if the student leaves before tapping Next.
+    if (item.practice) recordReviewAnswer(item.run, item.word.base, !assisted && !item.attempt.wrong);
+    save();
+  }
+
+  function showSpellingResult(item) {
     const { word, attempt } = item;
-    attempt.assisted = assisted;
-    attempt.correct = !assisted;
     const form = main.querySelector("form");
     const fields = [...form.querySelectorAll("input")];
     const message = form.querySelector(".spell-feedback");
     message.removeAttribute("data-error");
-    form.dataset.resolved = assisted ? "assisted" : "correct";
-    if (assisted) {
+    form.dataset.resolved = attempt.assisted ? "assisted" : "correct";
+    if (attempt.assisted) {
       message.textContent = `答案是 ${pastText(word)}。下次会再练这个词。`;
     } else if (attempt.wrong) {
       message.textContent = "拼对了。这组会留在复习里。";
@@ -959,7 +992,6 @@
     const actionText = lastReview ? "看复习结果" : lastWord ? "看本节结果" : "下一个词";
     form.insertAdjacentHTML("beforeend", `<div class="actions">${button(actionText, "next-spelling")}</div>`);
     form.querySelector('[data-action="next-spelling"]').focus({ preventScroll: true });
-    save();
   }
 
   function recordReviewAnswer(run, base, independent) {
@@ -974,10 +1006,10 @@
     run.attempt = null;
   }
 
-  function advanceSpelling(item) {
-    if (item.practice) {
-      recordReviewAnswer(item.run, item.word.base, item.attempt.correct && !item.attempt.wrong);
-    } else {
+  function advanceSpelling() {
+    if (readRoute().page === "lesson") {
+      const item = currentSpelling();
+      if (!item?.word) return;
       item.attempt.done = true;
       if (getWords(item.lesson).every(word => item.session.spelling[word.base]?.done)) {
         recordLesson(item.lesson, item.session);
@@ -1009,15 +1041,9 @@
     const words = getWords(lesson);
     const passed = words.filter(word => session.spelling[word.base]?.correct && !session.spelling[word.base]?.wrong);
     const clean = new Set(passed.map(word => word.base));
-    const now = Date.now();
-    const today = localDay(now);
     for (const word of words) {
-      const previous = state.reviewSchedule[word.base];
-      if (!previous || !clean.has(word.base) || state.pending[word.base]) {
-        state.reviewSchedule[word.base] = { level: 0, due: today + Number(clean.has(word.base)), last: now };
-      } else previous.last = now;
+      scheduleReview(word.base, clean.has(word.base), Boolean(state.pending[word.base]));
       if (clean.has(word.base)) delete state.pending[word.base];
-      else state.pending[word.base] = lesson.id;
     }
     state.completed[lesson.id] = { first: passed.length };
     recentCompletion = { id: lesson.id, milestones: firstCompletion ? completionMilestones(lesson) : [] };
@@ -1035,6 +1061,17 @@
     }
   }
 
+  function showReviewList() {
+    reviewRun = null;
+    render({ top: true, focusHeading: true });
+  }
+
+  document.querySelector('[data-nav="review"]').addEventListener("click", event => {
+    if (readRoute().page !== "review" || !reviewRun || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    showReviewList();
+  });
+
   main.addEventListener("click", event => {
     const control = event.target.closest("[data-action]");
     if (!control) return;
@@ -1043,11 +1080,12 @@
       playAudio(audio, control);
       return;
     }
-    if (action === "reveal-spelling" || action === "next-spelling") {
+    if (action === "review-list") return showReviewList();
+    if (action === "next-spelling") return advanceSpelling();
+    if (action === "reveal-spelling") {
       const item = currentSpelling();
       if (!item?.word) return;
-      if (action === "reveal-spelling") showSpellingResult(item, true);
-      else advanceSpelling(item);
+      resolveSpelling(item, true);
       return;
     }
     const route = readRoute();
@@ -1114,9 +1152,10 @@
     }
     const target = [...item.word.past].sort();
     if ([...answers].sort().every((answer, index) => answer === target[index])) {
-      showSpellingResult(item, false);
+      resolveSpelling(item, false);
       return;
     }
+    if (item.practice && !item.attempt.wrong) scheduleReview(item.word.base, false);
     item.attempt.wrong = true;
     save();
     const lessonId = item.lesson?.id || wordIndex.get(item.word.base)?.lesson.id;
@@ -1142,9 +1181,13 @@
     const keepSession = route.page === "lesson" &&
       JSON.stringify(next.sessions[route.arg]) === JSON.stringify(state.sessions[route.arg]) &&
       state.sessions[route.arg];
+    // Opening an unrelated lesson in a second tab should not erase a half-typed word.
+    const keepReview = route.page === "review" && reviewRun && main.querySelector(".spell-form") &&
+      reviewRun.bases.every(base => next.pending[base] === state.pending[base] &&
+        JSON.stringify(next.reviewSchedule[base]) === JSON.stringify(state.reviewSchedule[base]));
     state = next;
-    if (keepSession) {
-      state.sessions[route.arg] = keepSession;
+    if (keepSession || keepReview) {
+      if (keepSession) state.sessions[route.arg] = keepSession;
       save(false);
       return;
     }
@@ -1156,8 +1199,17 @@
   window.addEventListener("storage", event => {
     if (event.key === storageKey || event.key === null) syncProgress();
   });
+  function refreshDueWords() {
+    if (document.hidden || displayedDay === localDay()) return;
+    // Keep the active spelling field intact when a tablet wakes up the next day.
+    if (reviewRun || readRoute().page === "lesson") save(false);
+    else render({ syncOnly: true });
+  }
+  window.addEventListener("focus", refreshDueWords);
+  document.addEventListener("visibilitychange", refreshDueWords);
   window.addEventListener("pageshow", event => {
     if (event.persisted) syncProgress();
+    refreshDueWords();
   });
   window.addEventListener("hashchange", () => {
     stopAudio();

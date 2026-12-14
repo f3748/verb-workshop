@@ -41,7 +41,7 @@ window.PHOENIX_RULE_GUIDE = (() => {
       ]
     },
     "vowel-u": {
-      reminder: "stuck 和 struck 都以 -uck 结尾。stick 只换 i，strike 要从 i 开始换三块字母。",
+      reminder: "stuck 和 struck 都以 -uck 结尾。stick 只把 i 换成 u，strike 则把整个 -ike 换成 -uck。",
       rows: [
         { title: "把 i 换成 u", instruction: "dig 和 stick 都只换 i，其他字母照写。", examples: [["st[i]ck", "st[u]ck"]] },
         { title: "把 a 换成 u", instruction: "hang 只换 a，开头的 h 和末尾的 ng 照写。", examples: [["h[a]ng", "h[u]ng"]] },
