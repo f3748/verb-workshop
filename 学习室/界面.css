@@ -739,6 +739,47 @@ h1[tabindex="-1"]:focus { outline: none; }
 .review-words li span { color: var(--muted); font-size: .8rem; }
 .recap-end .review-words { margin-block: 9px 12px; }
 .review-ledger h2 + .review-words { margin-top: 10px; }
+.practice-options, .mixed-practice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-top: 14px;
+}
+.practice-options .actions { margin-top: 0; }
+.flight-result {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: min(710px, 100%); margin: 20px 0 16px; border-radius: 13px; overflow: hidden;
+  padding: clamp(16px,4vw,35px); color: #fffaf0;
+  background: linear-gradient(90deg, #0a1025db, transparent 90%), #141531 url("./场景/冰月航道.webp") center 80% / cover;
+}
+.flight-result .page-heading { margin: 0; padding: 0; }
+.flight-result .page-heading h1 { color: inherit; font-size: clamp(1.44rem,5.9vw,2.65rem); }
+.flight-result .page-heading p { margin: 7px 0 0; color: #acf4f5; font-weight: 700; }
+.flight-result img { width: clamp(54px,18vw,108px); transform: rotate(32deg); filter: drop-shadow(0 8px 11px #72d2ff99); }
+.flight-ticket {
+  display: inline-flex; align-items: center; gap: 12px; min-height: 62px;
+  padding: 9px 16px 9px 12px; border: 1px solid #333557; border-radius: 10px;
+  margin-left: auto; background: #141531 url("./场景/冰月航道.webp") 50% 70% / cover;
+  color: #fffaf0; text-decoration: none; font-size: .9rem; font-weight: 750;
+  box-shadow: 0 3px 0 #d4c5b2;
+}
+.flight-ticket img { width: 40px; transform: rotate(32deg); transition: transform .2s; }
+.flight-ticket small { display: block; color: #c3dafa; font-size: .68rem; letter-spacing: .08em; margin-bottom: 3px; }
+.flight-ticket .flight-arrow { margin-left: auto; padding-left: 10px; font-size: 1.22rem; color: #c9faff; }
+.flight-ticket:hover { border-color: #707acc; }
+@media (prefers-reduced-motion: no-preference) {
+  .flight-ticket:hover img { transform: translate(3px,-3px) rotate(32deg); }
+}
+.mixed-practice { border-top: 1px dashed #c9ac82; padding-top: 13px; margin-top: 15px; }
+.mixed-practice span { color: var(--green-deep); font: 750 1.02rem/1.4 var(--serif); }
+@media (max-width: 650px) {
+  .practice-options { align-items: stretch; flex-direction: column; }
+  .practice-options .actions { gap: 5px 13px; }
+  .practice-options .primary { align-self: flex-start; }
+  .flight-ticket { margin-left: 0; }
+  .mixed-practice { gap: 9px 12px; }
+}
 .spelling-checkpoint {
   display: flex; align-items: center; gap: 12px;
   width: min(610px, 100%); margin-bottom: 14px; padding: 12px 15px;

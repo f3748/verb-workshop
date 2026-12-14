@@ -62,9 +62,9 @@
     return cleanState();
   }
 
-  function save() {
+  function save(write = true) {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(state));
+      if (write) localStorage.setItem(storageKey, JSON.stringify(state));
     } catch {
       // The same lesson remains resumable until the tab is closed.
     }
@@ -98,7 +98,7 @@
   }
 
   function readRoute() {
-    const [page, arg, sub] = location.hash.slice(1).split("/");
+    const [page, arg, sub] = location.hash.slice(1).split("?")[0].split("/");
     if ((page === "lesson" || page === "finished") && byId.has(arg)) return { page: "lesson", arg };
     if (page === "library") return { page, arg: Object.hasOwn(kinds, arg) ? arg : "sound", sub: Object.hasOwn(topics, sub) ? sub : "" };
     if (page === "review" || page === "rule-round") return { page: "review" };
@@ -675,20 +675,52 @@
     </article>`;
   }
 
+  function flightLink(words, from) {
+    const local = location.protocol === "file:";
+    const game = local ? "./过去式拦截.html" : "https://f3748.github.io/past-tense-intercept/";
+    const edition = local && location.pathname.endsWith(encodeURIComponent("打开课程.html")) ? "&edition=offline" : "";
+    const link = game + "#practice=" + words.map(word => word.base).join(",") + "&from=" + from + edition;
+    return `<a class="flight-ticket" href="${escape(link)}">
+      <img alt="" src="./学习室/场景/拦截机.webp">
+      <span><small>过去式拦截</small>用${words.length === 1 ? "这个词" : `这 ${words.length} 个词`}飞一局</span>
+      <span class="flight-arrow" aria-hidden="true">↗</span></a>`;
+  }
+
+  function mixedBatch(lesson) {
+    const byNeed = (a, b) => Number(Boolean(state.pending[b.base])) - Number(Boolean(state.pending[a.base])) ||
+      (state.reviewSchedule[a.base]?.due ?? 0) - (state.reviewSchedule[b.base]?.due ?? 0) ||
+      (state.reviewSchedule[a.base]?.last ?? 0) - (state.reviewSchedule[b.base]?.last ?? 0);
+    const recent = getWords(lesson).sort(byNeed).slice(0, 2);
+    const older = lessons.filter(item => item.id !== lesson.id && state.completed[item.id])
+      .flatMap(getWords).sort(byNeed);
+    if (!older.length) return [];
+    // Give two earlier lessons a chance to come back, even when one has many words due.
+    const first = older[0];
+    const other = older.find(word => wordIndex.get(word.base).lesson !== wordIndex.get(first.base).lesson);
+    return [...new Set([first, recent[0], other || older[1], recent[1], ...older].filter(Boolean))].slice(0, reviewLimit);
+  }
+
   function recapActions(lesson, record, justFinished, milestone) {
     const words = getWords(lesson);
+    const flight = location.hash.includes("?") ? recordFlightResult(lesson) : null;
     const needsPractice = reviewWords(lesson.id);
+    const mixed = milestone ? mixedBatch(lesson) : [];
     const next = recommended(lesson.id);
     const nextLink = next ? `<a class="underlink" href="#lesson/${next.id}">学下一节</a>` : "";
     const action = milestone || !next ? primaryLink("回首页", "home") : primaryLink("学下一节", `lesson/${next.id}`);
     return `<section class="recap-end" aria-label="学习结果">
-      <p>本节独立拼对 <b class="finish-count">${record.first} / ${words.length}</b> 组
+      <p>${flight ? "飞行中独立拼对" : "本节独立拼对"} <b class="finish-count">${flight ? flight.cleared : record.first} / ${flight ? flight.bases.length : words.length}</b> 组
         ${needsPractice.length ? ` · ${needsPractice.length} 组待复习` : ""}</p>
+      ${flight?.reclaimed.length ? `<p>你用 ${english(flight.reclaimed.join("、"))} 夺回了护盾！再独立拼一次吧。</p>` : ""}
       ${needsPractice.length ? reviewList(needsPractice) : ""}
-      <div class="actions">
+      <div class="practice-options"><div class="actions">
         ${action}${milestone ? nextLink : next ? '<a class="underlink" href="#home">回首页</a>' : ""}
         ${!justFinished ? button("重学本节", "restart", "underlink") : ""}
-        ${needsPractice.length ? button("复习这节", "review-lesson", "underlink") : ""}</div></section>`;
+        ${needsPractice.length ? button(flight ? "再拼一次" : "复习这节", "review-lesson", "underlink") : ""}</div>
+        ${flightLink(words, "lesson/" + lesson.id)}</div>
+      ${mixed.length ? `<div class="mixed-practice">
+        ${button("新旧词混练", "review-mixed", "secondary")}
+        ${english(mixed.map(word => word.base).join(" · "))}</div>` : ""}</section>`;
   }
 
   function localDay(time = Date.now()) {
@@ -709,6 +741,29 @@
       return Number(Boolean(state.pending[b.base])) - Number(Boolean(state.pending[a.base])) ||
         (aPlan?.due ?? 0) - (bPlan?.due ?? 0) || (aPlan?.last ?? 0) - (bPlan?.last ?? 0);
     });
+  }
+
+  function recordFlightResult(lesson = null) {
+    const params = new URLSearchParams(location.hash.split("?")[1]);
+    const run = params.get("run");
+    if (!run) return;
+    try { history.replaceState(null, "", lesson ? "#lesson/" + lesson.id : "#review"); } catch {}
+    const previous = state.flightRuns ??= [];
+    if (previous.includes(run) || run.length > 100) return;
+    const clean = new Set((params.get("clean") || "").split(","));
+    const retry = new Set((params.get("retry") || "").split(","));
+    const reclaimed = new Set((params.get("recovered") || "").split(","));
+    const scope = lesson ? getWords(lesson) : reviewQueue();
+    const batch = scope.filter(word => state.completed[wordIndex.get(word.base).lesson.id] &&
+      (clean.has(word.base) || retry.has(word.base))).slice(0, lesson ? scope.length : reviewLimit);
+    if (!batch.length) return;
+    const runResult = makeReviewRun(batch, lesson?.id);
+    runResult.flight = true;
+    for (const {base} of batch) recordReviewAnswer(runResult, base, !retry.has(base));
+    runResult.reclaimed = runResult.missed.filter(base => reclaimed.has(base));
+    previous.push(run);
+    if (previous.length > 30) previous.shift();
+    return runResult;
   }
 
   function reviewBatch(queue = reviewQueue()) {
@@ -734,20 +789,28 @@
       return heading(instruction) + spellForm(word, run.index + 1, run.bases.length, run.attempt?.wrong);
     }
     const remaining = run.missed.map(base => wordIndex.get(base).word);
-    return heading("复习完成", `独立拼对 ${run.cleared} / ${run.bases.length} 组。`) +
+    const result = `独立拼对 ${run.cleared} / ${run.bases.length} 组。`;
+    const title = run.flight
+      ? `<div class="flight-result">${heading("飞行复习结果", result)}
+          <img src="./学习室/场景/拦截机.webp" alt=""></div>`
+      : heading("复习完成", result);
+    return title +
+      (run.flight && run.reclaimed.length ? `<p class="review-gain">你用 ${english(run.reclaimed.join("、"))} 夺回了护盾！趁还记得，再独立拼一次。</p>` : "") +
       (run.recovered ? `<p class="review-gain">${run.recovered} 组上次需要帮助，这次独立拼对了。</p>` : "") +
-      (remaining.length ? `<section class="paper review-ledger"><h2>还要再练</h2>${reviewList(remaining)}</section>` : "") +
-      (run.lesson ? primaryLink("回本节梳理", `lesson/${run.lesson}`) : primaryLink("回首页", "home"));
+      (remaining.length ? `<section class="paper review-ledger"><h2>还要再练</h2>${reviewList(remaining)}
+        <div class="actions">${button(remaining.length === 1 ? "再拼一次" : "再拼这些词", "review-again")}</div></section>` : "") +
+      (run.lesson ? primaryLink("回本节梳理", `lesson/${run.lesson}`) : remaining.length ? '<a class="underlink" href="#home">回首页</a>' : primaryLink("回首页", "home"));
   }
 
   function review() {
+    if (location.hash.startsWith("#review?")) reviewRun = recordFlightResult() || reviewRun;
     if (reviewRun) return reviewRound(reviewRun);
     const queue = reviewQueue();
     const batch = reviewBatch(queue);
     const description = batch.length ? `这次复习 ${batch.length} 组${queue.length > batch.length ? ` · 共 ${queue.length} 组待复习` : ""}` : "今天没有到期的词。";
     return heading("复习", description) +
       (batch.length ? `<section class="paper review-ledger">${reviewList(batch)}
-        <div class="actions">${button("开始复习", "start-review")}</div></section>` : primaryLink("回首页", "home"));
+        <div class="practice-options">${button("开始复习", "start-review")}${flightLink(batch, "review")}</div></section>` : primaryLink("回首页", "home"));
   }
 
   function render(options = {}) {
@@ -777,7 +840,7 @@
       if (link.dataset.nav === route.page) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
-    save();
+    save(!options.syncOnly);
     if (options.focusAction) {
       main.querySelector(`[data-action="${options.focusAction}"]`)?.focus({ preventScroll: true });
     } else if (key) {
@@ -899,20 +962,21 @@
     save();
   }
 
+  function recordReviewAnswer(run, base, independent) {
+    const neededHelp = Boolean(state.pending[base]);
+    scheduleReview(base, independent, neededHelp);
+    if (independent) {
+      delete state.pending[base];
+      run.cleared++;
+      if (neededHelp) run.recovered++;
+    } else run.missed.push(base);
+    run.index++;
+    run.attempt = null;
+  }
+
   function advanceSpelling(item) {
     if (item.practice) {
-      const { base } = item.word;
-      const run = item.run;
-      const independent = item.attempt.correct && !item.attempt.wrong;
-      const neededHelp = Boolean(state.pending[base]);
-      scheduleReview(base, independent, neededHelp);
-      if (independent) {
-        delete state.pending[base];
-        run.cleared++;
-        if (neededHelp) run.recovered++;
-      } else run.missed.push(base);
-      run.index++;
-      run.attempt = null;
+      recordReviewAnswer(item.run, item.word.base, item.attempt.correct && !item.attempt.wrong);
     } else {
       item.attempt.done = true;
       if (getWords(item.lesson).every(word => item.session.spelling[word.base]?.done)) {
@@ -961,8 +1025,9 @@
     if (state.last === lesson.id) state.last = null;
   }
 
-  function startReview(lesson = null) {
-    reviewRun = makeReviewRun(reviewBatch(lesson ? reviewWords(lesson) : reviewQueue()), lesson);
+  function startReview(lesson = null, batch = reviewBatch(lesson ? reviewWords(lesson) : reviewQueue())) {
+    if (!batch.length) return;
+    reviewRun = makeReviewRun(batch, lesson);
     if (readRoute().page !== "review") location.hash = "review";
     else {
       render({ top: true, focusHeading: true });
@@ -988,6 +1053,8 @@
     const route = readRoute();
     const lesson = byId.get(route.arg);
     if (action === "start-review" || action === "review-lesson") startReview(action === "review-lesson" ? lesson.id : null);
+    else if (action === "review-mixed") startReview(lesson.id, mixedBatch(lesson));
+    else if (action === "review-again") startReview(reviewRun.lesson, reviewRun.missed.map(base => wordIndex.get(base).word));
     else if (action === "restart") {
       delete state.sessions[lesson.id];
       getSession(lesson.id);
@@ -1066,6 +1133,32 @@
     main.focus();
   });
 
+  // A background tab or back/forward cache may predate the last flight.
+  // Re-read before the next action, without writing a stale page back.
+  function syncProgress() {
+    const next = readState();
+    if (JSON.stringify(state) === JSON.stringify(next)) return;
+    const route = readRoute();
+    const keepSession = route.page === "lesson" &&
+      JSON.stringify(next.sessions[route.arg]) === JSON.stringify(state.sessions[route.arg]) &&
+      state.sessions[route.arg];
+    state = next;
+    if (keepSession) {
+      state.sessions[route.arg] = keepSession;
+      save(false);
+      return;
+    }
+    reviewRun = null;
+    recentCompletion = null;
+    stopAudio();
+    render({ syncOnly: true });
+  }
+  window.addEventListener("storage", event => {
+    if (event.key === storageKey || event.key === null) syncProgress();
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) syncProgress();
+  });
   window.addEventListener("hashchange", () => {
     stopAudio();
     if (readRoute().page !== "review") reviewRun = null;
